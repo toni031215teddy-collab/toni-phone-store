@@ -36,6 +36,18 @@ class DashboardScreen extends StatelessWidget {
     final todayRevenue = sales.getTodayRevenue();
     final todaySales = sales.getTodaySales().length;
 
+    // Warranty expiring soon count
+    final now = DateTime.now();
+    final expiringSoonCount = sales.sales.where((s) {
+      if (s.warrantyMonths <= 0) return false;
+      final saleDate = DateTime.tryParse(s.saleDate);
+      if (saleDate == null) return false;
+      final expiry = DateTime(
+          saleDate.year, saleDate.month + s.warrantyMonths, saleDate.day);
+      final daysLeft = expiry.difference(now).inDays;
+      return daysLeft >= 0 && daysLeft <= 30;
+    }).length;
+
     final totalProfit = sales.sales.fold<double>(0, (sum, s) {
       final phone = phones.getPhoneById(s.phoneId);
       if (phone == null) return sum;
@@ -168,6 +180,44 @@ class DashboardScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 24),
 
+                      // ── Warranty alert ───────────────────
+                      if (expiringSoonCount > 0) ...[
+                        GestureDetector(
+                          onTap: () => context.push('/warranty'),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                  color: Colors.orange.withOpacity(0.3)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.verified_user_rounded,
+                                    color: Colors.orange, size: 20),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '$expiringSoonCount warrant${expiringSoonCount == 1 ? 'y' : 'ies'} expiring within 30 days',
+                                    style: AppTextStyles.body.copyWith(
+                                      color: Colors.orange,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right,
+                                    color: Colors.orange, size: 18),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
                       // ── Quick Actions ────────────────────
                       Text('Quick Actions', style: AppTextStyles.subtitle),
                       const SizedBox(height: 12),
@@ -211,7 +261,7 @@ class DashboardScreen extends StatelessWidget {
                           Text('Recent Activity',
                               style: AppTextStyles.subtitle),
                           TextButton(
-                            onPressed: () => context.push('/phones'),
+                            onPressed: () => context.push('/activity'),
                             child: Text('See all',
                                 style: AppTextStyles.caption.copyWith(
                                     color: AppColors.primary)),
@@ -237,24 +287,33 @@ class DashboardScreen extends StatelessWidget {
                           ),
                         )
                       else ...[
-                        ...sales.sales.take(3).map((sale) => ActivityCard(
-                              icon: Icons.sell_rounded,
-                              iconColor: AppColors.success,
-                              title:
-                                  '${sale.phoneBrand ?? ''} ${sale.phoneModel ?? ''} sold',
-                              description:
-                                  'To ${sale.customerName ?? ''} • ${currency.format(sale.salePrice)} ETB',
-                              time: sale.saleDate,
-                            )),
-                        ...phones.phones.take(3).map((phone) => ActivityCard(
-                              icon: Icons.add_circle_rounded,
-                              iconColor: AppColors.primary,
-                              title:
-                                  '${phone.brand} ${phone.model} added',
-                              description:
-                                  '${phone.storage ?? ''} • ${currency.format(phone.sellingPrice)} ETB',
-                              time: phone.createdAt,
-                            )),
+                        // Build combined activity list sorted by time
+                        ...() {
+                          final activities = [
+                            ...sales.sales.map((sale) => _ActivityData(
+                                  icon: Icons.sell_rounded,
+                                  color: AppColors.success,
+                                  title: '${sale.phoneBrand ?? ''} ${sale.phoneModel ?? ''} sold',
+                                  description: 'To ${sale.customerName ?? ''} • ${currency.format(sale.salePrice)} ETB',
+                                  time: sale.saleDate,
+                                )),
+                            ...phones.phones.map((phone) => _ActivityData(
+                                  icon: Icons.add_circle_rounded,
+                                  color: AppColors.primary,
+                                  title: '${phone.brand} ${phone.model} added',
+                                  description: '${phone.storage ?? ''} • ${currency.format(phone.sellingPrice)} ETB',
+                                  time: phone.createdAt,
+                                )),
+                          ];
+                          activities.sort((a, b) => b.time.compareTo(a.time));
+                          return activities.take(2).map((a) => ActivityCard(
+                                icon: a.icon,
+                                iconColor: a.color,
+                                title: a.title,
+                                description: a.description,
+                                time: a.time,
+                              ));
+                        }(),
                       ],
                       const SizedBox(height: 16),
                     ],
@@ -329,4 +388,21 @@ class _QuickAction extends StatelessWidget {
       ),
     );
   }
+}
+
+// ── Activity Data helper ──────────────────────────────────────────────────────
+class _ActivityData {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String description;
+  final String time;
+
+  _ActivityData({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.description,
+    required this.time,
+  });
 }

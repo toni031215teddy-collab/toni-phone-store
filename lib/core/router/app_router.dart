@@ -13,6 +13,9 @@ import '../../features/sales/screens/add_sale_screen.dart';
 import '../../features/sales/screens/receipt_screen.dart';
 import '../../features/customers/screens/add_customer_screen.dart';
 import '../../features/customers/screens/customer_detail_screen.dart';
+import '../../features/dashboard/screens/all_activity_screen.dart';
+import '../../features/reports/screens/reports_screen.dart';
+import '../../features/reports/screens/warranty_screen.dart';
 
 class AppRouter {
   static final router = GoRouter(
@@ -79,6 +82,9 @@ class AppRouter {
           customerId: int.parse(s.pathParameters['id']!),
         ),
       ),
+      GoRoute(path: '/activity', builder: (c, s) => const AllActivityScreen()),
+      GoRoute(path: '/reports', builder: (c, s) => const ReportsScreen()),
+      GoRoute(path: '/warranty', builder: (c, s) => const WarrantyScreen()),
     ],
   );
 }

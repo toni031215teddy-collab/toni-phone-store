@@ -7,6 +7,7 @@ import '../../dashboard/screens/dashboard_screen.dart';
 import '../../phones/screens/phone_list_screen.dart';
 import '../../sales/screens/sales_list_screen.dart';
 import '../../customers/screens/customer_list_screen.dart';
+import '../../more/screens/more_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -23,6 +24,7 @@ class _MainScreenState extends State<MainScreen> {
     PhoneListScreen(),
     SalesListScreen(),
     CustomerListScreen(),
+    MoreScreen(),
   ];
 
   @override
@@ -50,7 +52,7 @@ class _MainScreenState extends State<MainScreen> {
           NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
             selectedIcon: Icon(Icons.dashboard),
-            label: 'Dashboard',
+            label: 'Home',
           ),
           NavigationDestination(
             icon: Icon(Icons.phone_android_outlined),
@@ -66,6 +68,11 @@ class _MainScreenState extends State<MainScreen> {
             icon: Icon(Icons.people_outlined),
             selectedIcon: Icon(Icons.people),
             label: 'Customers',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.more_horiz_outlined),
+            selectedIcon: Icon(Icons.more_horiz),
+            label: 'More',
           ),
         ],
       ),

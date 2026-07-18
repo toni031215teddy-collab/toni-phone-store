@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:my_app/core/theme/app_colors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../core/providers/phone_provider.dart';
 import '../../../core/models/phone_model.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/text_styles.dart';
+import '../../../core/constants/phone_brands.dart';
 
 class AddPhoneScreen extends StatefulWidget {
   final int? phoneId;
@@ -15,10 +17,14 @@ class AddPhoneScreen extends StatefulWidget {
 
 class _AddPhoneScreenState extends State<AddPhoneScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _brandController = TextEditingController();
+
+  // Dropdown values
+  String? _selectedBrand;
+  String? _selectedRam;
+  String? _selectedStorage;
+
+  // Text controllers
   final _modelController = TextEditingController();
-  final _ramController = TextEditingController();
-  final _storageController = TextEditingController();
   final _colorController = TextEditingController();
   final _imei1Controller = TextEditingController();
   final _imei2Controller = TextEditingController();
@@ -26,6 +32,7 @@ class _AddPhoneScreenState extends State<AddPhoneScreen> {
   final _sellingPriceController = TextEditingController();
   final _supplierController = TextEditingController();
   final _notesController = TextEditingController();
+
   bool _isLoading = false;
   bool get _isEditing => widget.phoneId != null;
 
@@ -41,25 +48,30 @@ class _AddPhoneScreenState extends State<AddPhoneScreen> {
     final phone =
         context.read<PhoneProvider>().getPhoneById(widget.phoneId!);
     if (phone == null) return;
-    _brandController.text = phone.brand;
+    setState(() {
+      _selectedBrand = PhoneBrands.brands.contains(phone.brand)
+          ? phone.brand
+          : 'Other';
+      _selectedRam = PhoneBrands.ramOptions.contains(phone.ram)
+          ? phone.ram
+          : null;
+      _selectedStorage = PhoneBrands.storageOptions.contains(phone.storage)
+          ? phone.storage
+          : null;
+    });
     _modelController.text = phone.model;
-    _ramController.text = phone.ram ?? '';
-    _storageController.text = phone.storage ?? '';
     _colorController.text = phone.color ?? '';
     _imei1Controller.text = phone.imei1 ?? '';
     _imei2Controller.text = phone.imei2 ?? '';
-    _buyingPriceController.text = phone.buyingPrice.toString();
-    _sellingPriceController.text = phone.sellingPrice.toString();
+    _buyingPriceController.text = phone.buyingPrice.toStringAsFixed(0);
+    _sellingPriceController.text = phone.sellingPrice.toStringAsFixed(0);
     _supplierController.text = phone.supplier ?? '';
     _notesController.text = phone.notes ?? '';
   }
 
   @override
   void dispose() {
-    _brandController.dispose();
     _modelController.dispose();
-    _ramController.dispose();
-    _storageController.dispose();
     _colorController.dispose();
     _imei1Controller.dispose();
     _imei2Controller.dispose();
@@ -76,17 +88,27 @@ class _AddPhoneScreenState extends State<AddPhoneScreen> {
 
     final phone = PhoneModel(
       id: widget.phoneId,
-      brand: _brandController.text.trim(),
+      brand: _selectedBrand ?? '',
       model: _modelController.text.trim(),
-      ram: _ramController.text.trim().isEmpty ? null : _ramController.text.trim(),
-      storage: _storageController.text.trim().isEmpty ? null : _storageController.text.trim(),
-      color: _colorController.text.trim().isEmpty ? null : _colorController.text.trim(),
-      imei1: _imei1Controller.text.trim().isEmpty ? null : _imei1Controller.text.trim(),
-      imei2: _imei2Controller.text.trim().isEmpty ? null : _imei2Controller.text.trim(),
+      ram: _selectedRam,
+      storage: _selectedStorage,
+      color: _colorController.text.trim().isEmpty
+          ? null
+          : _colorController.text.trim(),
+      imei1: _imei1Controller.text.trim().isEmpty
+          ? null
+          : _imei1Controller.text.trim(),
+      imei2: _imei2Controller.text.trim().isEmpty
+          ? null
+          : _imei2Controller.text.trim(),
       buyingPrice: double.parse(_buyingPriceController.text),
       sellingPrice: double.parse(_sellingPriceController.text),
-      supplier: _supplierController.text.trim().isEmpty ? null : _supplierController.text.trim(),
-      notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+      supplier: _supplierController.text.trim().isEmpty
+          ? null
+          : _supplierController.text.trim(),
+      notes: _notesController.text.trim().isEmpty
+          ? null
+          : _notesController.text.trim(),
       dateReceived: DateTime.now().toIso8601String(),
       createdAt: DateTime.now().toIso8601String(),
     );
@@ -105,6 +127,7 @@ class _AddPhoneScreenState extends State<AddPhoneScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Phone' : 'Add Phone'),
       ),
@@ -113,51 +136,123 @@ class _AddPhoneScreenState extends State<AddPhoneScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+
+            // ── Basic Info ──────────────────────────────────
             _sectionTitle('Basic Info'),
-            _field(_brandController, 'Brand *', 'e.g. Samsung, iPhone',
-                Icons.business, required: true),
-            _field(_modelController, 'Model *', 'e.g. A15, 14 Pro',
-                Icons.phone_android, required: true),
-            Row(children: [
-              Expanded(child: _field(_ramController, 'RAM', 'e.g. 4GB', Icons.memory)),
-              const SizedBox(width: 12),
-              Expanded(child: _field(_storageController, 'Storage', 'e.g. 128GB', Icons.sd_storage)),
-            ]),
-            _field(_colorController, 'Color', 'e.g. Black', Icons.color_lens),
-            const SizedBox(height: 16),
+
+            // Brand dropdown
+            DropdownButtonFormField<String>(
+              value: _selectedBrand,
+              hint: Text('Select Brand *',
+                  style: AppTextStyles.caption),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.business_rounded),
+                border: OutlineInputBorder(),
+              ),
+              items: PhoneBrands.brands
+                  .map((b) => DropdownMenuItem(value: b, child: Text(b)))
+                  .toList(),
+              onChanged: (v) => setState(() => _selectedBrand = v),
+              validator: (v) =>
+                  v == null ? 'Please select a brand' : null,
+            ),
+            const SizedBox(height: 12),
+
+            // Model
+            _textField(_modelController, 'Model *', 'e.g. A15, 14 Pro',
+                Icons.phone_android_rounded,
+                required: true),
+
+            // RAM + Storage dropdowns
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _selectedRam,
+                    hint: Text('RAM', style: AppTextStyles.caption),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.memory_rounded),
+                      border: OutlineInputBorder(),
+                    ),
+                    items: PhoneBrands.ramOptions
+                        .map((r) =>
+                            DropdownMenuItem(value: r, child: Text(r)))
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedRam = v),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _selectedStorage,
+                    hint: Text('Storage', style: AppTextStyles.caption),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.sd_storage_rounded),
+                      border: OutlineInputBorder(),
+                    ),
+                    items: PhoneBrands.storageOptions
+                        .map((s) =>
+                            DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (v) =>
+                        setState(() => _selectedStorage = v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            _textField(_colorController, 'Color', 'e.g. Black, Gold',
+                Icons.color_lens_rounded),
+
+            // ── IMEI ────────────────────────────────────────
             _sectionTitle('IMEI Numbers'),
-            _field(_imei1Controller, 'IMEI 1', '15-digit number', Icons.pin),
-            _field(_imei2Controller, 'IMEI 2 (optional)', '15-digit number', Icons.pin),
-            const SizedBox(height: 16),
+            _textField(
+                _imei1Controller, 'IMEI 1', '15-digit number', Icons.pin),
+            _textField(_imei2Controller, 'IMEI 2 (optional)',
+                '15-digit number', Icons.pin),
+
+            // ── Pricing ─────────────────────────────────────
             _sectionTitle('Pricing'),
-            _field(_buyingPriceController, 'Buying Price (ETB) *', '0',
-                Icons.arrow_downward,
-                required: true, numeric: true),
-            _field(_sellingPriceController, 'Selling Price (ETB) *', '0',
-                Icons.arrow_upward,
-                required: true, numeric: true),
-            const SizedBox(height: 16),
+            _textField(
+              _buyingPriceController,
+              'Buying Price (ETB) *',
+              '0',
+              Icons.arrow_downward_rounded,
+              required: true,
+              numeric: true,
+            ),
+            _textField(
+              _sellingPriceController,
+              'Selling Price (ETB) *',
+              '0',
+              Icons.arrow_upward_rounded,
+              required: true,
+              numeric: true,
+            ),
+
+            // ── Other ────────────────────────────────────────
             _sectionTitle('Other Info'),
-            _field(_supplierController, 'Supplier', 'Who sold you this phone?',
-                Icons.store),
-            _field(_notesController, 'Notes', 'Any additional notes',
-                Icons.notes, maxLines: 3),
+            _textField(_supplierController, 'Supplier',
+                'Who sold you this phone?', Icons.store_rounded),
+            _textField(_notesController, 'Notes',
+                'Any additional notes', Icons.notes_rounded,
+                maxLines: 3),
+
             const SizedBox(height: 24),
+
+            // Save button
             SizedBox(
               width: double.infinity,
               height: 52,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
                 child: _isLoading
                     ? const CircularProgressIndicator(color: Colors.white)
-                    : Text(_isEditing ? 'Update Phone' : 'Add Phone',
-                        style: const TextStyle(fontSize: 16)),
+                    : Text(
+                        _isEditing ? 'Update Phone' : 'Add Phone',
+                        style: AppTextStyles.buttonText,
+                      ),
               ),
             ),
             const SizedBox(height: 24),
@@ -168,13 +263,17 @@ class _AddPhoneScreenState extends State<AddPhoneScreen> {
   }
 
   Widget _sectionTitle(String title) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(title,
-            style: const TextStyle(
-                fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
+        padding: const EdgeInsets.only(top: 8, bottom: 12),
+        child: Text(
+          title,
+          style: AppTextStyles.subtitle.copyWith(
+            color: AppColors.primary,
+            fontSize: 14,
+          ),
+        ),
       );
 
-  Widget _field(
+  Widget _textField(
     TextEditingController controller,
     String label,
     String hint,
@@ -188,7 +287,8 @@ class _AddPhoneScreenState extends State<AddPhoneScreen> {
         child: TextFormField(
           controller: controller,
           maxLines: maxLines,
-          keyboardType: numeric ? TextInputType.number : TextInputType.text,
+          keyboardType:
+              numeric ? TextInputType.number : TextInputType.text,
           decoration: InputDecoration(
             labelText: label,
             hintText: hint,
@@ -196,7 +296,9 @@ class _AddPhoneScreenState extends State<AddPhoneScreen> {
             border: const OutlineInputBorder(),
           ),
           validator: required
-              ? (v) => v == null || v.isEmpty ? 'This field is required' : null
+              ? (v) => v == null || v.isEmpty
+                  ? 'This field is required'
+                  : null
               : null,
         ),
       );
